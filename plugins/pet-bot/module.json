@@ -25,5 +25,17 @@
     "pet-workspace"
   ],
   "clientStage": "late",
-  "clientOrder": 75
+  "clientOrder": 75,
+  "settingsKeys": [
+    "petBotEnabled",
+    "petVisible",
+    "petScale",
+    "petWorkspaceDir",
+    "petModel",
+    "petNotifyMode",
+    "petQuietFrom",
+    "petQuietTo",
+    "petMaxProactivePerDay",
+    "petAllowAllOps"
+  ]
 }

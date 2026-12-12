@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHookBus } from '@agy-max/core-src/packages/core/hook-bus.mjs';
-import { createSettingsStore } from '@agy-max/core-src/lib/settings.mjs';
+import { createSettingsStore, registerPluginSettings } from '@agy-max/core-src/lib/settings.mjs';
+import { PLUGIN_SETTINGS } from '../plugins/pet-bot/settings.mjs';
 import { CORE_DIR } from '../scripts/core-path.mjs';
 import { createBridgeServer } from '../plugins/pet-bot/bridge-server.mjs';
 import { registerModule, uninstallModule } from '../plugins/pet-bot/service.mjs';
@@ -27,9 +28,12 @@ test('the desktop pet serves its bridge from its own data dir, releases it on un
   const dir = mkdtempSync(join(tmpdir(), 'agy-pet-'));
   const dataDir = join(dir, 'data');
   const settings = createSettingsStore(dataDir);
-  settings.set({ petBotEnabled: true });
   const bus = createHookBus();
   const scope = bus.scope('pet-bot');
+  // What the host does before registerModule: the pet's own settings exist while it is loaded.
+  scope.onUnload('pet-bot', registerPluginSettings(PLUGIN_SETTINGS));
+  assert.throws(() => settings.set({ petScale: 3 }), /设置选项无效/);
+  assert.equal(settings.set({ petBotEnabled: true, petScale: 1.234 }).petScale, 1.23);
   try {
     await registerModule(scope, {
       home: dir, dataDir, pluginRoot: CORE_DIR, settings, moduleId: 'pet-bot', autoLaunchShell: false,
@@ -50,6 +54,8 @@ test('the desktop pet serves its bridge from its own data dir, releases it on un
     assert.equal(denied.status, 401, 'data endpoints need the bridge token');
 
     assert.deepEqual(await bus.unload('pet-bot'), { ok: true, failures: [] });
+    assert.equal(Object.hasOwn(settings.get(), 'petBotEnabled'), false, 'unloaded plugin settings leave the store');
+    assert.equal(JSON.parse(readFileSync(join(dataDir, 'settings.json'), 'utf8')).petBotEnabled, true, 'but stay on disk for a reinstall');
     await assert.rejects(fetch(`${status.url}/pet?token=${encodeURIComponent(status.token)}`, { signal: AbortSignal.timeout(3000) }));
 
     writeFileSync(join(ws, 'MEMORY.md'), '# my notes\n');
