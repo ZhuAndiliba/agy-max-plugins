@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ test('build signs bundles and the catalog with a throwaway key the core trusts',
     const catalogBytes = readFileSync(join(outDir, 'catalog.json'));
     const catalog = parseSignedCatalog(catalogBytes, readFileSync(join(outDir, 'catalog.json.sig'), 'utf8'), keys);
     assert.equal(catalog.tag, tag);
-    assert.equal(catalog.plugins.length, 10);
+    assert.equal(catalog.plugins.length, readdirSync(join(REPO_ROOT, 'plugins')).length);
     assert.equal(catalogBytes.includes(Buffer.from(tag)), true);
 
     for (const entry of catalog.plugins) {

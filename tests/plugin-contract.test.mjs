@@ -5,6 +5,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ALL_MODULE_IDS, MODULE_BY_ID } from '@agy-max/core-src/packages/core/catalog.mjs';
 import { PUBLIC_CORE_MODULES } from '@agy-max/core-src/packages/core/plugin-resolver.mjs';
+import { DEFAULT_SETTINGS } from '@agy-max/core-src/lib/settings.mjs';
 
 const PLUGINS_DIR = fileURLToPath(new URL('../plugins/', import.meta.url));
 const PUBLIC = new Set(PUBLIC_CORE_MODULES);
@@ -58,7 +59,19 @@ test('each plugin module.json matches the core catalog and its settings keys', a
     const settings = await import(pathToFileURL(join(dir, manifest.settingsSchema || './settings.mjs')).href);
     const keys = Object.entries(settings).find(([name, value]) => name.endsWith('_KEYS') && Array.isArray(value))?.[1];
     assert.ok(keys, `${id} settings.mjs must export a *_KEYS array`);
-    assert.deepEqual([...keys].sort(), [...meta.settingsKeys].sort(), `${id} settings keys drifted from catalog`);
+    if (settings.PLUGIN_SETTINGS) {
+      // A plugin that defines its own settings keeps them out of the core and lists them in module.json for purge.
+      const own = Object.keys(settings.PLUGIN_SETTINGS.defaults);
+      assert.deepEqual(meta.settingsKeys, [], `${id} settings belong to the plugin, not the core catalog`);
+      assert.deepEqual([...own].sort(), [...keys].sort());
+      assert.deepEqual([...manifest.settingsKeys].sort(), [...keys].sort(), `${id} module.json settingsKeys`);
+      for (const key of own) assert.equal(Object.hasOwn(DEFAULT_SETTINGS, key), false, `${id}.${key} collides with a core setting`);
+      for (const [key, value] of Object.entries(settings.PLUGIN_SETTINGS.defaults)) {
+        assert.equal(settings.PLUGIN_SETTINGS.validate(key, value), true, `${id}.${key} default passes its own validation`);
+      }
+    } else {
+      assert.deepEqual([...keys].sort(), [...meta.settingsKeys].sort(), `${id} settings keys drifted from catalog`);
+    }
   }
 });
 
