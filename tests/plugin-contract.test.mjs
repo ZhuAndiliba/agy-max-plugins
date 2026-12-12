@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ALL_MODULE_IDS, MODULE_BY_ID } from '@agy-max/core-src/packages/core/catalog.mjs';
@@ -100,4 +101,17 @@ test('runtime plugin files import only @agy-max/core public files and their own 
       }
     }
   }
+});
+
+test('every plugin file is tracked by git, so a clean checkout builds the same packages', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const ignored = spawnSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--', 'plugins'], { cwd: root, encoding: 'utf8' });
+  assert.equal(ignored.status, 0, ignored.stderr);
+  assert.deepEqual(ignored.stdout.split('\n').filter(Boolean), []);
+  // The managed agy-fast must ship the programs its MCP config starts.
+  const vendor = join(root, 'plugins', 'agy-fast', 'vendor', 'agy-fast');
+  const mcp = readFileSync(join(vendor, 'mcp_config.json'), 'utf8');
+  const referenced = [...mcp.matchAll(/\$\{PLUGIN_ROOT\}\/([^"\s]+)/g)].map(m => m[1]);
+  assert.ok(referenced.length > 0);
+  for (const rel of referenced) assert.ok(existsSync(join(vendor, rel)), `agy-fast is missing ${rel}`);
 });
