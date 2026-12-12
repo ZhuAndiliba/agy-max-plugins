@@ -1286,4 +1286,5 @@
       dispose
     };
   };
+  globalThis.__agyModuleBus?.registerController?.('pet-bot', { id: 'main', create: env => globalThis.__agyCreatePetBot(env) });
 })();

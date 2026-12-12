@@ -4,6 +4,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync,
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { activateAntigravityApp, createBridgeServer, sendSystemNotification } from './bridge-server.mjs';
+import { createConversationService } from './conversation-service.mjs';
 
 const MODULE_ID = 'pet-bot';
 const DEFAULT_PET_NAME = '旺财';
@@ -231,12 +232,10 @@ async function loadDefaultCoreDeps(ctx) {
     import('./settings.mjs')
   ]);
   let openLocalFile = null;
-  if (ctx?.pluginRoot) {
-    try {
-      const launcher = await import(pathToFileURL(join(ctx.pluginRoot, 'lib', 'launcher.mjs')).href);
-      if (typeof launcher.openLocalFile === 'function') openLocalFile = launcher.openLocalFile;
-    } catch {}
-  }
+  try {
+    const launcher = await import('@agy-max/core/launcher.mjs');
+    if (typeof launcher.openLocalFile === 'function') openLocalFile = launcher.openLocalFile;
+  } catch {}
   return {
     workspaceInit,
     pacerMod,
@@ -277,6 +276,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     Array.isArray(petSettings?.PET_BOT_KEYS) ? petSettings.PET_BOT_KEYS : Object.keys(PET_DEFAULTS)
   );
 
+  const conversationService = ctx.conversationService || createConversationService();
   const dataDir = typeof ctx.dataDir === 'string' && ctx.dataDir ? ctx.dataDir : '';
   const bridgeInfoPath = dataDir ? join(dataDir, 'pet-bridge.json') : '';
   const stateFilePath = dataDir ? join(dataDir, 'pet-state.json') : '';
@@ -465,7 +465,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     try {
       const capModels = await ctx.hubWindows.evalIn(
         localWin.targetId,
-        'globalThis.__agyNativeAdapter?.capabilities?.()?.models || globalThis.__agyNativeAdapter?.petListConversations?.()?.models || []',
+        'globalThis.__agyNativeAdapter?.capabilities?.()?.models || globalThis.__agyNativeAdapter?.conversations?.list?.()?.models || []',
         { timeout: 1200 }
       ).catch(() => null);
       const normalized = normalizeModelCatalog(capModels);
@@ -763,7 +763,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
       if (typeof ctx.hubWindows?.evalIn === 'function') {
         convData = await ctx.hubWindows.evalIn(
           win.targetId,
-          'globalThis.__agyNativeAdapter?.petListConversations?.()',
+          'globalThis.__agyNativeAdapter?.conversations?.list?.()',
           { timeout: 1200 }
         ).catch(() => null);
       }
@@ -1081,7 +1081,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     const payload = { ...(cleanId ? { id: cleanId } : {}), name: String(name || '').trim(), folderUri: uri, navigate: false };
     const result = await ctx.hubWindows.evalIn(
       win.targetId,
-      `globalThis.__agyNativeAdapter?.petCreateProject?.(${JSON.stringify(payload)})`,
+      `globalThis.__agyNativeAdapter?.conversations?.createProject?.(${JSON.stringify(payload)})`,
       { timeout: 10000 }
     );
     if (!result?.ok) throw httpError(result?.error || '创建项目失败', 500);
@@ -1113,7 +1113,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
       } catch {}
     }
 
-    if (!isRemote && typeof ctx.conversationService?.call === 'function' && ctx.conversationService.available?.() !== false) {
+    if (!isRemote && typeof conversationService?.call === 'function' && conversationService.available?.() !== false) {
       try {
         const reqBody = {};
         if (cleanProjectId) reqBody.projectId = cleanProjectId;
@@ -1122,7 +1122,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
         if (resolvedApiModel) reqBody.model = resolvedApiModel;
         if (cleanTags.length) reqBody.tags = cleanTags;
         if (cleanPrompt) reqBody.prompt = [{ text: cleanPrompt }];
-        const res = await ctx.conversationService.call('CreateConversation', reqBody);
+        const res = await conversationService.call('CreateConversation', reqBody);
         const conv = res?.conversation || res || {};
         const cid = String(conv.id || res?.cascadeId || res?.conversationId || '').trim();
         if (VALID_CASCADE_RE.test(cid)) {
@@ -1152,7 +1152,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     };
     const result = await ctx.hubWindows.evalIn(
       win.targetId,
-      `globalThis.__agyNativeAdapter?.petCreateConversation?.(${JSON.stringify(payload)})`,
+      `globalThis.__agyNativeAdapter?.conversations?.create?.(${JSON.stringify(payload)})`,
       { timeout: 15000 }
     );
     if (!result?.ok) throw httpError(result?.error || '创建会话失败', 500);
@@ -1168,7 +1168,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     const win = await ensureTargetWindow({ host, targetId, cascadeId: cleanCid });
     const result = await ctx.hubWindows.evalIn(
       win.targetId,
-      `globalThis.__agyNativeAdapter?.petSendMessage?.(${JSON.stringify(cleanCid)}, ${JSON.stringify(cleanText)})`,
+      `globalThis.__agyNativeAdapter?.conversations?.send?.(${JSON.stringify(cleanCid)}, ${JSON.stringify(cleanText)})`,
       { timeout: 10000 }
     );
     if (!result?.ok) throw httpError(result?.error || '发送消息失败', 500);
@@ -1182,7 +1182,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     const win = await ensureTargetWindow({ host, targetId, cascadeId: cleanCid });
     const result = await ctx.hubWindows.evalIn(
       win.targetId,
-      `globalThis.__agyNativeAdapter?.petCancelConversation?.(${JSON.stringify(cleanCid)})`,
+      `globalThis.__agyNativeAdapter?.conversations?.cancel?.(${JSON.stringify(cleanCid)})`,
       { timeout: 10000 }
     );
     if (!result?.ok) throw httpError(result?.error || '取消会话失败', 500);
@@ -1196,7 +1196,7 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
     const win = await ensureTargetWindow({ host, targetId, cascadeId: cleanCid });
     const result = await ctx.hubWindows.evalIn(
       win.targetId,
-      `globalThis.__agyNativeAdapter?.petReadTrajectory?.(${JSON.stringify(cleanCid)}, ${maxItems})`,
+      `globalThis.__agyNativeAdapter?.conversations?.readTrajectory?.(${JSON.stringify(cleanCid)}, ${maxItems})`,
       { timeout: 10000 }
     );
     if (!result?.ok) throw httpError(result?.error || '读取会话轨迹失败', 500);
@@ -1386,9 +1386,9 @@ export async function createPetBotController({ bus, ctx = {}, deps = null, pollI
       }
       if (cascadeId && VALID_CASCADE_RE.test(cascadeId)) {
         let detachedFromProject = false;
-        if (projectId && typeof ctx.conversationService?.call === 'function' && ctx.conversationService.available?.() !== false) {
+        if (projectId && typeof conversationService?.call === 'function' && conversationService.available?.() !== false) {
           try {
-            const convInfo = await ctx.conversationService.call('GetConversation', { conversationId: cascadeId }, { timeoutMs: 5000 });
+            const convInfo = await conversationService.call('GetConversation', { conversationId: cascadeId }, { timeoutMs: 5000 });
             const convObj = convInfo?.conversation || convInfo || {};
             const boundPid = String(convObj?.metadata?.projectId || '').trim();
             if (!boundPid || boundPid === 'outside-of-project' || boundPid !== projectId) {
@@ -2027,4 +2027,24 @@ export async function registerModule(bus, ctx = {}) {
     ctx,
     deps: ctx.petBotDeps || null
   });
+}
+
+// Files the pet regenerates in its workspace on every start; they point into this plugin's directory,
+// which uninstall removes. The pet's own notes, memory and chat history stay.
+const WORKSPACE_WIRING_FILES = Object.freeze(['.agents/hooks.json', '.agents/plugins/pet/plugin.json', '.agents/plugins/pet/mcp_config.json']);
+
+export async function uninstallModule(ctx = {}) {
+  if (typeof ctx.dataDir !== 'string' || !ctx.dataDir) return { removed: [] };
+  const { resolvePetWorkspaceDir } = await import('./workspace-init.mjs');
+  const wsDir = resolvePetWorkspaceDir(ctx.dataDir, ctx.settings?.get?.()?.petWorkspaceDir || '');
+  const removed = [];
+  for (const rel of WORKSPACE_WIRING_FILES) {
+    const file = join(wsDir, ...rel.split('/'));
+    if (!existsSync(file)) continue;
+    // A hooks.json that no longer calls the pet's hook runner belongs to someone else.
+    if (rel === '.agents/hooks.json' && !readFileSync(file, 'utf8').includes('hook-runner.mjs')) continue;
+    unlinkSync(file);
+    removed.push(rel);
+  }
+  return { removed };
 }
