@@ -1,7 +1,7 @@
 {
   "id": "telemetry",
   "version": "2.2.0",
-  "coreApi": 2,
+  "coreApi": 3,
   "defaultInstalled": true,
   "displayName": {
     "zh-CN": "统计与额度",
