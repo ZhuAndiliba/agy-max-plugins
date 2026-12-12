@@ -158,9 +158,12 @@ async function pasteWindow(t, { title = 'Local - Antigravity', ssh = false, befo
     __agyPanels: env => { panel = env; },
     __agyPowertoolsHost: dispatch
   });
-  for (const file of ['lib/native-client.js', 'packages/chat-flow/native-long-paste.js', 'packages/chat-flow/native-hd-image-paste.js', 'lib/native-ui.js']) {
+  for (const file of ['lib/native-client.js', 'packages/chat-flow/native-long-paste.js', 'packages/chat-flow/native-hd-image-paste.js']) {
     vm.runInContext(load(file), context, { filename: file });
   }
+  vm.runInContext(readFileSync(join(CORE_DIR, 'packages/core/client-bus.js'), 'utf8'), context, { filename: 'client-bus.js' });
+  vm.runInContext(load('packages/telemetry/telemetry-client.js'), context, { filename: 'telemetry-client.js' });
+  vm.runInContext(load('lib/native-ui.js'), context, { filename: 'native-ui.js' });
   await Promise.all(pending);
 
   return {

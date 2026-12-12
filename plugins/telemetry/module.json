@@ -1,6 +1,6 @@
 {
   "id": "telemetry",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "coreApi": 2,
   "defaultInstalled": true,
   "displayName": {
@@ -19,7 +19,8 @@
   ],
   "clientScripts": [
     "calendar-vendor.js",
-    "telemetry-panels.js"
+    "telemetry-panels.js",
+    "telemetry-client.js"
   ],
   "clientStage": "early",
   "clientOrder": 30,
@@ -35,6 +36,7 @@
   ],
   "clientStages": {
     "calendar-vendor.js": "early",
-    "telemetry-panels.js": "late"
+    "telemetry-panels.js": "late",
+    "telemetry-client.js": "late"
   }
 }

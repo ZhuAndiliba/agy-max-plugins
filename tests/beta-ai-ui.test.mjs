@@ -12,6 +12,13 @@ const prismPanelsSource = readFileSync(coreUrl('lib/prism-panels.js'), 'utf8');
 const nativeUiSource = readFileSync(coreUrl('lib/native-ui.js'), 'utf8');
 const busSource = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
 const telemetryPanelsSource = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
+const telemetryClientSource = readFileSync(new URL('../plugins/telemetry/telemetry-client.js', import.meta.url), 'utf8');
+const loadTelemetryClient = ctx => {
+  if (!ctx.__agyInstalledModules) ctx.__agyInstalledModules = ['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 'memory-guard'];
+  vm.runInContext(busSource, ctx);
+  vm.runInContext(telemetryPanelsSource, ctx);
+  vm.runInContext(telemetryClientSource, ctx);
+};
 
 test('Settings & Page persist tab memory in localStorage, drop the retired AI Assist tab, render zero middle dots, and native-ui pins Overview & renders Md3WavyBar', async () => {
   const storage = new Map();
@@ -135,7 +142,7 @@ test('Settings & Page persist tab memory in localStorage, drop the retired AI As
     t: s => s, version: '1.4.3', defaults: curOpts, hasModule: () => true, options: () => curOpts,
     capabilities: () => ({ models: [{ modelId: 'Gemini 3.8 Flash (High)' }] }), dashboard: () => null, subscribe: () => () => {}, revision: () => 1
   });
-  const priceText = collectText(renderTree(pricingPanels.Pricing, { dashboard: {
+  const priceText = collectText(renderTree(panelCtx.__agyTelemetryPanelsApi(pricingPanels.pluginKit).Pricing, { dashboard: {
     requests: [{ model: 'Gemini 3.8 Flash (Low)' }, { model: 'Gemini 3.8 Flash (High)' }],
     pricing: { rates: [{ model: 'gemini-3.8-flash-low', input: 0.3, output: 2.5 }, { model: 'gemini-3.8-flash', input: 0.75, output: 4.5 }] }
   } }));
@@ -380,6 +387,7 @@ test('Settings & Page persist tab memory in localStorage, drop the retired AI As
             requests: [{ tps: 40, model: 'Gemini 4 Carbon', timestampMs: 1 }, { tps: null }, { tps: 52 }, { tps: 88 }] }));
     }
   });
+  loadTelemetryClient(uiCtx);
   vm.runInContext(nativeUiSource, uiCtx);
   await new Promise(r => setTimeout(r, 30));
 
@@ -430,6 +438,7 @@ test('Settings & Page persist tab memory in localStorage, drop the retired AI As
   uiCtx.__agyNativeAdapter.isConversationIdleForKeepAlive = () => true;
   uiCtx.__agyNativeAdapter.sendBackgroundCompact = async cid => { manualCompacts.push(cid); return { ok: true }; };
   uiCtx.__agyInitialSettings = { ...uiCtx.__agyInitialSettings, cacheKeepAlive: true, cacheKeepAliveMinQuotaPercent: 25, composerQuotaWindow: 'both', composerIndicatorTone: 'semantic', composerIndicatorCompact: false, tokenUnit: 'zh', currency: 'CNY' };
+  loadTelemetryClient(uiCtx);
   vm.runInContext(nativeUiSource, uiCtx);
   await new Promise(r => setTimeout(r, 30));
   const dualStrip = expand(mounted.find(m => m.mount.dataset.agyPowertoolsRoot === 'ring').tree);
@@ -787,6 +796,7 @@ test('Inline Codex-style quota ring mounts beside model-selector-trigger with pu
         : { conversationId: 'conv-inline-quota', contextWindow: { usedPercent: 35, categories: [] }, telemetry: { latestTps: 65 }, turns: [] }));
     }
   });
+  loadTelemetryClient(uiCtx);
   vm.runInContext(nativeUiSource, uiCtx);
   await new Promise(r => setTimeout(r, 30));
 
@@ -870,6 +880,7 @@ test('Inline Codex-style quota ring mounts beside model-selector-trigger with pu
   delete uiCtx.__agyPowertools;
   mounted.length = 0;
   uiCtx.__agyInitialSettings = { ...uiCtx.__agyInitialSettings, composerQuotaWindow: 'both' };
+  loadTelemetryClient(uiCtx);
   vm.runInContext(nativeUiSource, uiCtx);
   await new Promise(r => setTimeout(r, 30));
   const dualInline = expand(mounted.find(m => m.mount.dataset.agyPowertoolsRoot === 'composer-quota').tree);
@@ -1026,6 +1037,7 @@ test('composer quota popover automatically force-refreshes each time it opens an
     }
   });
 
+  loadTelemetryClient(uiCtx);
   vm.runInContext(nativeUiSource, uiCtx);
   await new Promise(r => setTimeout(r, 30));
   const inlineMount = mounted.find(m => m.mount.dataset.agyPowertoolsRoot === 'composer-quota');

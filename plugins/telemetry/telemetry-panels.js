@@ -1139,7 +1139,9 @@ function Pricing({dashboard}){const [busy,setBusy]=R.useState(false),[error,setE
     }
     return api;
   }
-  globalThis.__agyCreateTelemetryPanels = getApi;
+  // The client script (telemetry-client.js) renders the overview widgets; keep the factory reachable
+  // inside the plugin without asking the core to call it by name.
+  globalThis.__agyTelemetryPanelsApi = getApi;
 
   const fmtK = tok => tok === 0 ? '0' : (tok % 1000 === 0 ? String(tok / 1000) : String(Number((tok / 1000).toFixed(1))));
   const parseAutoCompactTokens = (raw, maxTokens = 0) => {
@@ -1255,9 +1257,8 @@ function Pricing({dashboard}){const [busy,setBusy]=R.useState(false),[error,setE
   }
 
   function renderBarSettings(kit, ctx) {
-    const { R, h, t, text, settingsSection, toggle, labelWithTip, renderNumBox, options, isFilteringAll, env, UP, Select, api } = ctx;
+    const { R, h, t, text, settingsSection, toggle, labelWithTip, renderNumBox, options, isFilteringAll, env, UP, Select } = ctx;
     const curAutoCompact = options.autoCompactTokens ?? 0;
-    const overviewRangeItems = api?.overviewRangeItems || (() => []);
     return h(R.Fragment, null,
       settingsSection(text('输入框底栏指标', 'Composer status bar'), h(TP, null,
         toggle('contextRing', '上下文圆环', text('在输入框下方显示上下文占用圆环与拆解浮窗。', 'Show context usage ring and breakdown popover.')),
@@ -1276,7 +1277,7 @@ function Pricing({dashboard}){const [busy,setBusy]=R.useState(false),[error,setE
         h(UP, { label: text('低额度提醒', 'Low quota alert'), description: text('任一额度池低于这个比例时弹出提醒，每个重置周期只提醒一次。', 'Alert when any quota pool drops below this share, once per reset cycle.'), 'data-testid': 'agy-setting-row-lowQuotaAlertPercent', rightElement: h(Select, { value: options.lowQuotaAlertPercent ?? 20, onChange: v => { void env.change({ lowQuotaAlertPercent: Number(v) }); }, label: text('低额度提醒', 'Low quota alert'), testId: 'agy-low-quota-percent', items: [[0, text('关闭', 'Off')], [10, '10%'], [20, '20%'], [30, '30%']] }) }),
         toggle('errorExplain', text('报错中文解释', 'Explain errors'), text('当前会话报错时弹出中文提示：是哪类问题、该怎么办。', 'When the current chat errors, show what kind of problem it is and what to do.')))),
       settingsSection(text('统计口径与概览面板', 'Metrics & overview panel'), h(TP, null,
-        h(UP, { label: text('概览默认时间范围', 'Default Overview range'), description: text('打开「概览」页时默认选中的时间范围。', 'Default time range selected on the Overview tab.'), 'data-testid': 'agy-setting-row-overviewRange', rightElement: h(Select, { value: options.overviewRange || 'weeklyQuota', onChange: overviewRange => { void env.change({ overviewRange }); }, label: text('概览默认时间范围', 'Default Overview range'), testId: 'agy-overview-range', items: overviewRangeItems(false) }) }),
+        h(UP, { label: text('概览默认时间范围', 'Default Overview range'), description: text('打开「概览」页时默认选中的时间范围。', 'Default time range selected on the Overview tab.'), 'data-testid': 'agy-setting-row-overviewRange', rightElement: h(Select, { value: options.overviewRange || 'weeklyQuota', onChange: overviewRange => { void env.change({ overviewRange }); }, label: text('概览默认时间范围', 'Default Overview range'), testId: 'agy-overview-range', items: [['weeklyQuota', text('本轮周限额内用量', 'Current weekly quota')], ['today', text('今天', 'Today')], ['24h', text('最近 24 小时', 'Last 24 hours')], ['yesterday', text('昨天', 'Yesterday')], ['week', text('本周', 'This week')], ['month', text('本月', 'This month')], ['30d', text('最近 30 天', 'Last 30 days')], ['all', text('全部时间', 'All time')]] }) }),
         h(UP, { label: text('Token 计数单位', 'Token unit'), description: text('国际 K / M 或中文万 / 亿缩写。', 'Abbreviate counts as K / M or Chinese 万 / 亿.'), 'data-testid': 'agy-setting-row-tokenUnit', rightElement: h(Select, { value: options.tokenUnit || 'compact', onChange: tokenUnit => { void env.change({ tokenUnit }); }, label: text('Token 计数单位', 'Token unit'), testId: 'agy-token-unit', items: [['compact', text('国际（K / M）', 'International (K / M)')], ['zh', text('中文（万 / 亿）', 'Chinese (万 / 亿)')]] }) }),
         h(UP, { label: text('费用显示货币', 'Cost currency'), description: text('人民币按每日汇率换算（单价表仍显示官方美元原价）。', 'CNY converts at daily rate; pricing sheet keeps USD list rates.'), 'data-testid': 'agy-setting-row-currency', rightElement: h(Select, { value: options.currency || 'USD', onChange: currency => { void env.change({ currency }); }, label: text('费用显示货币', 'Cost currency'), testId: 'agy-currency', items: [['USD', text('美元 $', 'USD $')], ['CNY', text('人民币 ¥', 'CNY ¥')]] }) }),
         toggle('progress', '任务进度', text('在右侧对话概览栏展示任务清单与实时阶段。', 'Show checklist progress and live phase in chat Overview.')),

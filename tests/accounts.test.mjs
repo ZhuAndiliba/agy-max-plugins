@@ -378,12 +378,13 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     }
     return out;
   }
+  const pluginPanels = context.__agyTelemetryPanelsApi(panels.pluginKit);
   return {
-    renderOverview: dashboard => { activeComponent = 'overview'; hookIdx = 0; return panels.Overview({ dashboard }); },
-    renderEventTable: (dashboard, errors = false) => { activeComponent = errors ? 'errors' : 'requests'; hookIdx = 0; return panels.EventTable({ dashboard, errors }); },
+    renderOverview: dashboard => { activeComponent = 'overview'; hookIdx = 0; return pluginPanels.Overview({ dashboard }); },
+    renderEventTable: (dashboard, errors = false) => { activeComponent = errors ? 'errors' : 'requests'; hookIdx = 0; return pluginPanels.EventTable({ dashboard, errors }); },
     renderSwitcher: () => { activeComponent = 'switcher'; hookIdx = 0; return panels.AccountSwitcher(); },
-    renderOverviewQuota: () => { activeComponent = 'overview-quota'; hookIdx = 0; return panels.OverviewQuota(); },
-    renderQuotas: () => { activeComponent = 'quotas'; hookIdx = 0; return panels.Quotas(); },
+    renderOverviewQuota: () => { activeComponent = 'overview-quota'; hookIdx = 0; return pluginPanels.OverviewQuota(); },
+    renderQuotas: () => { activeComponent = 'quotas'; hookIdx = 0; return pluginPanels.Quotas(); },
     renderSettings: () => { activeComponent = 'settings'; hookIdx = 0; return panels.Settings(); },
     collectText,
     find,
@@ -1144,7 +1145,8 @@ test('AddAccountModal shows the pending https sign-in link, copies it, and cance
   vm.runInContext(readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8'), context);
   const panels = context.__agyPanels({ version: '1', t: v => v, defaults: {}, options: () => ({ language: 'en' }), subscribe: () => () => {}, revision: () => 0,
     loginUrl: () => url, onLoginUrlChange: cb => { listener = cb; return () => { listener = null; }; }, cancelAccountLogin: () => { cancelled++; } });
-  const render = busy => { idx = 0; effects.length = 0; const tree = panels.AddAccountModal({ open: true, busy, onSubmit() {}, onClose: () => { closed++; } }); return tree; };
+  const pluginPanels = context.__agyTelemetryPanelsApi(panels.pluginKit);
+  const render = busy => { idx = 0; effects.length = 0; const tree = pluginPanels.AddAccountModal({ open: true, busy, onSubmit() {}, onClose: () => { closed++; } }); return tree; };
   const find = (node, id) => { if (!node || typeof node !== 'object') return null; if (Array.isArray(node)) { for (const n of node) { const r = find(n, id); if (r) return r; } return null; } if (node.props?.['data-testid'] === id) return node; if (typeof node.type === 'function') return find(node.type({ ...node.props, children: node.children }), id); return find(node.children, id); };
   render(true);
   for (const fn of effects) fn();

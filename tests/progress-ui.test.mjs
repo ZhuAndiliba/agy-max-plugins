@@ -9,8 +9,9 @@ function render(status,tasks=[]){
  const context=vm.createContext({__agyInstalledModules:['telemetry'],React:R,dq:'icon',document:{createElement:()=>({dataset:{},remove(){}}),head:{append(){}}}});
  loadPanels(context);
  const panels=context.__agyPanels({t:v=>v,options:()=>({progress:true,language:'en'}),state:()=>({conversationId:'test',progress:{status,tasks}}),subscribe:()=>()=>{},revision:()=>0});
+ const plugin=context.__agyTelemetryPanelsApi(panels.pluginKit);
  function text(node){if(typeof node==='string')return node;if(Array.isArray(node))return node.map(text).join(' ');return node&&typeof node==='object'?text(node.children):'';}
- return text(panels.Progress());
+ return text(plugin.Progress());
 }
 test('progress distinguishes active, failed, stopped and stopping states even when a checklist is complete',()=>{
  const done=[{title:'Example task',status:'complete'}];
@@ -31,7 +32,7 @@ test('progress integrates live phase into header, renders connected activity tra
       subscribe: () => () => {},
       revision: () => 0
     });
-    return panels.Progress();
+    return context.__agyTelemetryPanelsApi(panels.pluginKit).Progress();
   };
   const collectText = node => {
     if (typeof node === 'string') return node;
@@ -117,9 +118,10 @@ test('progress supports native-style collapsing with compact status badge and pe
     return null;
   };
   const collectText = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(collectText).join(' ') : (node && typeof node === 'object' ? collectText(node.children) : '');
+  const plugin = context.__agyTelemetryPanelsApi(panels.pluginKit);
 
   idx = 0;
-  const expanded = panels.Progress();
+  const expanded = plugin.Progress();
   const toggle = findByTestId(expanded, 'agy-progress-toggle');
   assert.ok(toggle);
   assert.equal(toggle.props['aria-expanded'], true);
@@ -129,7 +131,7 @@ test('progress supports native-style collapsing with compact status badge and pe
   assert.equal(storage.get('agy-powertools:ov-open:progress'), '0');
 
   idx = 0;
-  const collapsed = panels.Progress();
+  const collapsed = plugin.Progress();
   const collapsedToggle = findByTestId(collapsed, 'agy-progress-toggle');
   assert.equal(collapsedToggle.props['aria-expanded'], false);
   const collapsedText = collectText(collapsed);
@@ -168,7 +170,7 @@ test('progress renders subagent and background phases in expanded and collapsed 
       revision: () => 0
     });
     const collectText = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(collectText).join(' ') : (node && typeof node === 'object' ? collectText(node.children) : '');
-    return collectText(panels.Progress());
+    return collectText(context.__agyTelemetryPanelsApi(panels.pluginKit).Progress());
   };
 
   const singleZh = renderWith({ status: 'running', phase: 'subagent', activeSubagentCount: 1, phaseDetail: 'UI Verification', elapsedMs: 75000 });
