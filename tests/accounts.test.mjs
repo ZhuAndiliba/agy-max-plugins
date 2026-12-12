@@ -290,7 +290,10 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
   const dashboardCode = readFileSync(coreUrl('lib/dashboard.mjs'), 'utf8').replaceAll('export function', 'function');
   const helperCode = readFileSync(coreUrl('lib/account-helpers.mjs'), 'utf8').replaceAll('export function', 'function');
   const panelsCode = readFileSync(coreUrl('lib/native-panels.js'), 'utf8');
+  const busCode = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+  const telemetryPanelsCode = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
   const context = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React,
     Intl,
     URL,
@@ -315,8 +318,10 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     nT: 'select-item'
   });
   vm.runInContext(`(() => { ${dashboardCode}\n${helperCode}\nglobalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels }; globalThis.__agyAccounts = { quotaGroupMeta, accountBucketStatus, summarizeAccountQuota, formatRelativeTime, formatResetCountdown, formatCompactCountdown, accountInitials }; })();`, context);
+  vm.runInContext(busCode, context);
   vm.runInContext(readFileSync(coreUrl('lib/prism-panels.js'), 'utf8'), context);
   vm.runInContext(panelsCode, context);
+  vm.runInContext(telemetryPanelsCode, context);
   const currentOpts = { enabled: true, language: 'zh-CN', overviewRange: 'weeklyQuota', multiAccount: true, accountSwitcher: true, accountViewMode: 'list', accountQuotaWindow: '5h', ...opts };
   const panels = context.__agyPanels({
     version: '2.13.2',
@@ -324,6 +329,10 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     defaults: currentOpts,
     options: () => currentOpts,
     settingsError: () => '',
+    modules: () => [
+      { id: 'telemetry', active: true, displayName: { 'zh-CN': '统计与额度', en: 'Telemetry & Quota' }, description: { 'zh-CN': '统计' }, bytes: 0 },
+      { id: 'optics', active: true, displayName: { 'zh-CN': '主题', en: 'Themes' }, description: { 'zh-CN': '主题' }, bytes: 0 }
+    ],
     state: () => ({ contextWindow: { maxTokens: 200000 } }),
     accounts: () => accountsData,
     account: () => hooks.account ?? null,
@@ -369,12 +378,13 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     }
     return out;
   }
+  const pluginPanels = context.__agyTelemetryPanelsApi(panels.pluginKit);
   return {
-    renderOverview: dashboard => { activeComponent = 'overview'; hookIdx = 0; return panels.Overview({ dashboard }); },
-    renderEventTable: (dashboard, errors = false) => { activeComponent = errors ? 'errors' : 'requests'; hookIdx = 0; return panels.EventTable({ dashboard, errors }); },
+    renderOverview: dashboard => { activeComponent = 'overview'; hookIdx = 0; return pluginPanels.Overview({ dashboard }); },
+    renderEventTable: (dashboard, errors = false) => { activeComponent = errors ? 'errors' : 'requests'; hookIdx = 0; return pluginPanels.EventTable({ dashboard, errors }); },
     renderSwitcher: () => { activeComponent = 'switcher'; hookIdx = 0; return panels.AccountSwitcher(); },
-    renderOverviewQuota: () => { activeComponent = 'overview-quota'; hookIdx = 0; return panels.OverviewQuota(); },
-    renderQuotas: () => { activeComponent = 'quotas'; hookIdx = 0; return panels.Quotas(); },
+    renderOverviewQuota: () => { activeComponent = 'overview-quota'; hookIdx = 0; return pluginPanels.OverviewQuota(); },
+    renderQuotas: () => { activeComponent = 'quotas'; hookIdx = 0; return pluginPanels.Quotas(); },
     renderSettings: () => { activeComponent = 'settings'; hookIdx = 0; return panels.Settings(); },
     collectText,
     find,
@@ -1125,14 +1135,18 @@ test('AddAccountModal shows the pending https sign-in link, copies it, and cance
   };
   const copied = []; let url = 'https://accounts.google.com/o/oauth2/auth?x=1'; let cancelled = 0; let closed = 0; let listener = null;
   const context = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React, Intl, URL, window: { addEventListener() {}, removeEventListener() {} }, document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } },
     navigator: { clipboard: { writeText: async v => { copied.push(v); } } }, setInterval: () => 1, clearInterval() {}, setTimeout: () => 1,
     Uy: 'button', dq: ({ name }) => ({ type: 'icon', props: { name }, children: [] }), UP: 'row', TP: 'card', VP: 'section', XP: 'switch', k0: 'disclosure', Sy: 'tooltip', HC: 'popover', IC: 'trigger', JC: 'content', kT: 'select', lT: 'st', mT: 'sm', nT: 'si'
   });
+  vm.runInContext(readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8'), context);
   vm.runInContext(readFileSync(coreUrl('lib/native-panels.js'), 'utf8'), context);
+  vm.runInContext(readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8'), context);
   const panels = context.__agyPanels({ version: '1', t: v => v, defaults: {}, options: () => ({ language: 'en' }), subscribe: () => () => {}, revision: () => 0,
     loginUrl: () => url, onLoginUrlChange: cb => { listener = cb; return () => { listener = null; }; }, cancelAccountLogin: () => { cancelled++; } });
-  const render = busy => { idx = 0; effects.length = 0; const tree = panels.AddAccountModal({ open: true, busy, onSubmit() {}, onClose: () => { closed++; } }); return tree; };
+  const pluginPanels = context.__agyTelemetryPanelsApi(panels.pluginKit);
+  const render = busy => { idx = 0; effects.length = 0; const tree = pluginPanels.AddAccountModal({ open: true, busy, onSubmit() {}, onClose: () => { closed++; } }); return tree; };
   const find = (node, id) => { if (!node || typeof node !== 'object') return null; if (Array.isArray(node)) { for (const n of node) { const r = find(n, id); if (r) return r; } return null; } if (node.props?.['data-testid'] === id) return node; if (typeof node.type === 'function') return find(node.type({ ...node.props, children: node.children }), id); return find(node.children, id); };
   render(true);
   for (const fn of effects) fn();

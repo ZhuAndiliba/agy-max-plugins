@@ -1,7 +1,7 @@
 {
   "id": "telemetry",
-  "version": "2.0.0",
-  "coreApi": 2,
+  "version": "2.2.0",
+  "coreApi": 3,
   "defaultInstalled": true,
   "displayName": {
     "zh-CN": "统计与额度",
@@ -18,7 +18,9 @@
     "lib/cache.mjs"
   ],
   "clientScripts": [
-    "calendar-vendor.js"
+    "calendar-vendor.js",
+    "telemetry-panels.js",
+    "telemetry-client.js"
   ],
   "clientStage": "early",
   "clientOrder": 30,
@@ -31,5 +33,10 @@
     "fx-rate.json",
     "quota-samples.json",
     "account-timeline.json"
-  ]
+  ],
+  "clientStages": {
+    "calendar-vendor.js": "early",
+    "telemetry-panels.js": "late",
+    "telemetry-client.js": "late"
+  }
 }

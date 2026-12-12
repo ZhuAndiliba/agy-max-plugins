@@ -1,9 +1,9 @@
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS_DIR = join(REPO_ROOT, 'plugins');
@@ -15,11 +15,13 @@ const RECOMMENDED = new Set(['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 
 function parseArgs(argv) {
   let outDir = 'dist';
   let tag = '';
+  const carry = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--tag') tag = argv[++i] || '';
+    else if (argv[i] === '--carry') carry.push(resolve(process.cwd(), argv[++i] || ''));
     else if (!argv[i].startsWith('--')) outDir = argv[i];
   }
-  return { outDir: resolve(process.cwd(), outDir), tag: tag || `plugins-${new Date().toISOString().slice(0, 10).replaceAll('-', '.')}` };
+  return { outDir: resolve(process.cwd(), outDir), carry, tag: tag || `plugins-${new Date().toISOString().slice(0, 10).replaceAll('-', '.')}` };
 }
 
 // Mirrors packages/core/module-bundle.mjs safeModuleRelPath so a bundle accepted here is accepted by the core.
@@ -109,7 +111,7 @@ function pluginIds() {
 }
 
 function main() {
-  const { outDir, tag } = parseArgs(process.argv.slice(2));
+  const { outDir, tag, carry } = parseArgs(process.argv.slice(2));
   const { privateKey, keyId } = loadSigningKey();
   mkdirSync(outDir, { recursive: true });
 
@@ -138,6 +140,23 @@ function main() {
       description: manifest.description,
       recommended: RECOMMENDED.has(id)
     });
+  }
+
+  // --carry keeps an already released build listed next to the new one, e.g. the build older cores still need.
+  for (const file of carry) {
+    const bytes = readFileSync(file);
+    const bundle = JSON.parse(gunzipSync(bytes).toString('utf8'));
+    const manifestFile = bundle?.kind === 'agy-max-module' ? bundle.files?.find(f => f.path === 'module.json') : null;
+    const manifest = manifestFile ? JSON.parse(Buffer.from(manifestFile.data, 'base64').toString('utf8')) : null;
+    if (!manifest || manifest.id !== bundle.id || manifest.version !== bundle.version) throw new Error(`--carry ${file}: not a plugin package`);
+    const signed = bundle.signature?.keyId === keyId
+      && verify(null, signingPayload(bundle), createPublicKey(privateKey), Buffer.from(bundle.signature.value || '', 'base64'));
+    if (!signed) throw new Error(`--carry ${file}: not signed with the current release key`);
+    const asset = `agy-plugin-${bundle.id}-v${bundle.version}.bundle.gz`;
+    if (assets.some(a => a.asset === asset)) throw new Error(`--carry ${file}: ${asset} is already built from source`);
+    writeFileSync(join(outDir, asset), bytes);
+    assets.push({ asset, bytes });
+    catalogPlugins.push({ id: bundle.id, version: bundle.version, coreApi: manifest.coreApi, asset, sha256: sha256Hex(bytes), bytes: bytes.length, displayName: manifest.displayName, description: manifest.description, recommended: RECOMMENDED.has(bundle.id) });
   }
 
   const catalog = { format: 1, kind: 'agy-max-plugin-catalog', tag, publishedAt: new Date().toISOString(), plugins: catalogPlugins };

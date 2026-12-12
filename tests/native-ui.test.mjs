@@ -11,6 +11,17 @@ import * as dashboardLib from '@agy-max/core-src/lib/dashboard.mjs';
 
 import { coreUrl } from '../scripts/core-path.mjs';
 const source = readFileSync(coreUrl('lib/native-ui.js'), 'utf8');
+const busSource = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+const telemetryPanelsSource = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
+const telemetryClientSource = readFileSync(new URL('../plugins/telemetry/telemetry-client.js', import.meta.url), 'utf8');
+
+// Load the same late-slot plugin scripts the host injects before native-ui.js.
+function loadClientModules(ctx, modules = ['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 'memory-guard']) {
+  if (!ctx.__agyInstalledModules) ctx.__agyInstalledModules = modules;
+  vm.runInContext(busSource, ctx);
+  vm.runInContext(telemetryPanelsSource, ctx);
+  vm.runInContext(telemetryClientSource, ctx);
+}
 
 function page(ready = false) {
   const callbacks = new Map();
@@ -109,15 +120,16 @@ test('new-document injection waits for head and body and initializes exactly onc
   assert.equal(p.nodes.length, 1);
 });
 
-test('already-loaded injection initializes with only the 5 default modules and disposes cleanly', () => {
+test('already-loaded injection initializes with only the core default modules and disposes cleanly', () => {
   const p = page(true);
   let panelEnv = null;
   p.context.__agyPanels = env => { panelEnv = env; };
   vm.runInContext(source, p.context);
   assert.equal(p.callbacks.has('DOMContentLoaded'), false);
   assert.equal(p.context.__agyPowertools.status.healthy, true);
-  assert.equal(panelEnv.activeModuleCount(), 5);
-  for (const coreId of ['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 'memory-guard']) assert.equal(panelEnv.hasModule(coreId), true);
+  assert.equal(panelEnv.activeModuleCount(), 4);
+  for (const coreId of ['chat-flow', 'workspace-nav', 'i18n', 'memory-guard']) assert.equal(panelEnv.hasModule(coreId), true);
+  assert.equal(panelEnv.hasModule('telemetry'), false);
   for (const optId of ['optics', 'live-burn', 'accounts', 'proxy', 'ssh-remote']) assert.equal(panelEnv.hasModule(optId), false);
   assert.equal(p.document.documentElement.hasAttribute('data-agy-keep-outline'), true);
   p.context.__agyPowertools.dispose();
@@ -547,6 +559,7 @@ test('overview mounts both progress and overviewQuota in stable order without in
   };
   p.document.querySelector = sel => sel === '[data-testid="overview-panel"]' ? overview : null;
   p.context.__agyInitialSettings = { enabled: true, progress: true, overviewQuota: true };
+  loadClientModules(p.context);
   vm.runInContext(source, p.context);
   await new Promise(r => setImmediate(r));
   await new Promise(r => setImmediate(r));
@@ -594,6 +607,7 @@ test('refreshAccount sends quota.observe for the active logged-in account withou
   };
   p.context.__agyInstalledModules = ['telemetry', 'chat-flow', 'workspace-nav', 'i18n'];
   p.context.__agyInitialSettings = { enabled: true, language: 'zh-CN' };
+  loadClientModules(p.context);
   vm.runInContext(source, p.context);
   await new Promise(r => setTimeout(r, 20));
   assert.ok(capturedEnv);
@@ -645,6 +659,7 @@ test('refreshAccount and loadDashboard fall back to cloudCodeService(boolean) wh
   };
   p.context.__agyInstalledModules = ['telemetry', 'chat-flow', 'workspace-nav', 'i18n'];
   p.context.__agyInitialSettings = { enabled: true, language: 'zh-CN' };
+  loadClientModules(p.context);
   vm.runInContext(source, p.context);
   await new Promise(r => setTimeout(r, 20));
   assert.ok(capturedEnv);
@@ -1233,6 +1248,7 @@ test('composer under-card status strip mounts outside .surface-composer-card aft
   let change;
   p.context.__agyPanels = env => { change = env.change; };
   p.context.__agyInitialSettings = { enabled: true, contextRing: true, speedStats: true, gitStatusPill: true, goalBar: true, payloadWarnMb: 7 };
+  loadClientModules(p.context);
   vm.runInContext(source, p.context);
   await new Promise(r => setTimeout(r, 40));
 
@@ -1513,6 +1529,7 @@ test('native-ui MutationObserver ignores streaming .xterm/[data-markdown-root] m
     queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, {}));
   };
 
+  loadClientModules(p.context);
   vm.runInContext(source, p.context);
   await new Promise(r => setTimeout(r, 30));
   assert.equal(workedLabel.textContent, '用时 4秒');
@@ -2482,6 +2499,7 @@ test('live-burn lifecycle in window-less VM gates by module, passes cnyRate/call
     queueMicrotask(() => p.context.__agyPowertoolsReceive?.(id, reply));
   };
 
+  loadClientModules(p.context);
   vm.runInContext(source, p.context);
   await new Promise(r => setTimeout(r, 15));
 
@@ -2525,6 +2543,8 @@ test('live-burn lifecycle in window-less VM gates by module, passes cnyRate/call
 
 test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disabled, and delegates slot & Settings drawer when active', () => {
   const panelsSrc = readFileSync(coreUrl('lib/native-panels.js'), 'utf8');
+  const busSrc = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+  const telemetryPanelsSrc = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
   const h = (type, props, ...rawChildren) => {
     const flat = rawChildren.flat(Infinity).filter(v => v !== false && v != null);
     const mergedProps = { ...(props || {}), ...(flat.length ? { children: flat.length === 1 ? flat[0] : flat } : {}) };
@@ -2550,6 +2570,7 @@ test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disab
   let capturedSettingsApi = null;
 
   const ctx = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React: R,
     document: { head: { append() {} }, createElement: () => ({ dataset: {}, remove() {} }) },
     location: { pathname: '/powertools' },
@@ -2574,7 +2595,9 @@ test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disab
     Wz: p => h('div', { 'data-testid': 'modal' }, p.children)
   });
   ctx.globalThis = ctx;
+  vm.runInContext(busSrc, ctx);
   vm.runInContext(panelsSrc, ctx);
+  vm.runInContext(telemetryPanelsSrc, ctx);
 
   const nowMs = Date.now();
   const dash = {
@@ -2686,10 +2709,10 @@ test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disab
   assert.equal(drawer.length, 1);
   assert.equal(drawer[0].props['data-module-id'], 'live-burn');
   assert.equal(findAll(settingsOnTree, n => n.props?.['data-testid'] === 'agy-live-burn-settings-mock').length, 1);
-  for (const key of ['R', 'h', 't', 'text', 'settingsSection', 'toggle', 'Select', 'UP', 'TP', 'hasTelemetry', 'options']) {
+  for (const key of ['R', 'h', 't', 'text', 'settingsSection', 'toggle', 'Select', 'UP', 'TP', 'moduleActive', 'options']) {
     assert.ok(key in capturedSettingsApi, `renderLiveBurnSettings missing api.${key}`);
   }
-  assert.equal(capturedSettingsApi.hasTelemetry, true);
+  assert.equal(capturedSettingsApi.moduleActive('telemetry'), true);
   assert.equal(capturedSettingsApi.options, currentOptions);
 
   panels.dispose();

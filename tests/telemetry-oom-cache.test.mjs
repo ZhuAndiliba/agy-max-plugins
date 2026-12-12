@@ -19,6 +19,8 @@ import { coreUrl } from '../scripts/core-path.mjs';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const nativeUiSource = readFileSync(coreUrl('lib/native-ui.js'), 'utf8');
 const nativePanelsSource = readFileSync(coreUrl('lib/native-panels.js'), 'utf8');
+const clientBusSource = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+const telemetryPanelsSource = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
 const dashboardSource = readFileSync(coreUrl('lib/dashboard.mjs'), 'utf8')
   .replaceAll('export function', 'function')
   .replaceAll('export const ', 'const ');
@@ -548,6 +550,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
     }
   };
   const context = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React: R,
     dq: 'icon',
     Uy: 'button',
@@ -556,7 +559,9 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
     document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } }
   });
   vm.runInContext(`(() => { ${dashboardSource}; globalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels, annotateCacheAnomalies }; })();`, context);
+  vm.runInContext(clientBusSource, context);
   vm.runInContext(nativePanelsSource, context);
+  vm.runInContext(telemetryPanelsSource, context);
 
   let currentState = {
     conversationId: 'conv-p1',
@@ -581,6 +586,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
     subscribe: () => () => {},
     revision: () => 0
   });
+  const pluginPanels = context.__agyTelemetryPanelsApi(panels.pluginKit);
 
   const collectText = node => {
     if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -599,7 +605,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
 
   // 1. Healthy Progress caches state and computes live waitSec from phaseStartedAtMs
   idx = 0;
-  const pHealthy = panels.Progress();
+  const pHealthy = pluginPanels.Progress();
   const pHealthyText = collectText(pHealthy);
   assert.match(pHealthyText, /Thinking \(\d+s\)/);
   assert.ok(pHealthyText.includes('Step B'));
@@ -607,7 +613,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
   // 2. Empty _degraded Progress preserves cached tasks and shows degraded banner
   currentState = { conversationId: 'conv-p1', _degraded: true, progress: { status: 'idle', tasks: [] }, turns: [], requests: [] };
   idx = 0;
-  const pDegraded = panels.Progress();
+  const pDegraded = pluginPanels.Progress();
   assert.equal(pDegraded.props['data-degraded'], 'true');
   assert.ok(findByTestId(pDegraded, 'agy-progress-degraded'));
   assert.ok(collectText(pDegraded).includes('Step B'));
@@ -621,7 +627,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
   };
   states.length = 0;
   idx = 0;
-  const pendingOv = panels.Overview({ dashboard: null, loading: false, loadError: '' });
+  const pendingOv = pluginPanels.Overview({ dashboard: null, loading: false, loadError: '' });
   const pendingMetrics = pendingOv.children.find(c => c?.props?.className === 'pt-metrics');
   assert.ok(pendingMetrics);
   for (const metric of pendingMetrics.children) {
@@ -634,7 +640,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
 
   states.length = 0;
   idx = 0;
-  const failedOv = panels.Overview({ dashboard: null, loading: false, loadError: 'RPC timeout' });
+  const failedOv = pluginPanels.Overview({ dashboard: null, loading: false, loadError: 'RPC timeout' });
   const failedMetrics = failedOv.children.find(c => c?.props?.className === 'pt-metrics');
   for (const metric of failedMetrics.children) {
     assert.equal(metric.props.value, '-');
@@ -643,7 +649,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
   // 3. Cold empty _degraded Overview shows degraded banner and '-' instead of '0'
   states.length = 0;
   idx = 0;
-  const coldOv = panels.Overview({ dashboard: { _degraded: true, requests: [], errors: [], totalRequests: 0 } });
+  const coldOv = pluginPanels.Overview({ dashboard: { _degraded: true, requests: [], errors: [], totalRequests: 0 } });
   assert.ok(findByTestId(coldOv, 'agy-dashboard-degraded'));
   const coldMetrics = coldOv.children.find(c => c?.props?.className === 'pt-metrics');
   assert.ok(coldMetrics);
@@ -659,10 +665,10 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
   };
   states.length = 0;
   idx = 0;
-  panels.Overview({ dashboard: healthyDash });
+  pluginPanels.Overview({ dashboard: healthyDash });
   states.length = 0;
   idx = 0;
-  const warmDegradedOv = panels.Overview({ dashboard: { _degraded: true, requests: [], errors: [], totalRequests: 0 } });
+  const warmDegradedOv = pluginPanels.Overview({ dashboard: { _degraded: true, requests: [], errors: [], totalRequests: 0 } });
   assert.ok(findByTestId(warmDegradedOv, 'agy-dashboard-degraded'));
   const warmMetrics = warmDegradedOv.children.find(c => c?.props?.className === 'pt-metrics');
   assert.equal(warmMetrics.children[0].props.value, '1');
@@ -670,7 +676,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
   // 5. EventTable also shows degraded banner while keeping cached rows
   states.length = 0;
   idx = 0;
-  const warmTable = panels.EventTable({ dashboard: { _degraded: true, requests: [], errors: [] } });
+  const warmTable = pluginPanels.EventTable({ dashboard: { _degraded: true, requests: [], errors: [] } });
   assert.ok(findByTestId(warmTable, 'agy-degraded-banner'));
   assert.ok(collectText(warmTable).includes('gemini-4-argon'));
 });
@@ -689,9 +695,12 @@ test('usage heatmap shows an instant hover readout with tokens, requests and cos
       return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }];
     }
   };
-  const context = vm.createContext({ React: R, dq: 'icon', Uy: 'button', UP: 'item', VP: 'section', document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } } });
+  const context = vm.createContext({ __agyInstalledModules: ['telemetry'], React: R, dq: 'icon', Uy: 'button', UP: 'item', VP: 'section', document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } } });
+  vm.runInContext(clientBusSource, context);
   vm.runInContext(nativePanelsSource, context);
+  vm.runInContext(telemetryPanelsSource, context);
   const panels = context.__agyPanels({ t: v => v, options: () => ({ language: 'en' }), capabilities: () => ({ models: [] }), subscribe: () => () => {}, revision: () => 0 });
+  const pluginPanels = context.__agyTelemetryPanelsApi(panels.pluginKit);
   const find = (node, id) => {
     if (!node || typeof node !== 'object') return null;
     if (node.props?.['data-testid'] === id) return node;
@@ -703,7 +712,7 @@ test('usage heatmap shows an instant hover readout with tokens, requests and cos
     { timestampMs: start + 60_000, inputTokens: 1000, outputTokens: 500, costUsd: 0.25 },
     { timestampMs: start + 90_000, inputTokens: 2000, cacheReadTokens: 500, costUsd: 0.5 }
   ];
-  const render = () => { idx = 0; return panels.Heatmap({ requests, range: { start, end } }); };
+  const render = () => { idx = 0; return pluginPanels.Heatmap({ requests, range: { start, end } }); };
 
   let tree = render();
   const grid = find(tree, 'agy-usage-heatmap');

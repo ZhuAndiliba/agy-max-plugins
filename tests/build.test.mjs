@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
-import { assertSignedBundle, parseSignedCatalog } from '@agy-max/core-src/packages/core/plugin-trust.mjs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { assertSignedBundle, bundleSigningPayload, parseSignedCatalog } from '@agy-max/core-src/packages/core/plugin-trust.mjs';
 import { decodeModuleBundle } from '@agy-max/core-src/packages/core/module-bundle.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -63,6 +63,54 @@ test('build signs bundles and the catalog with a throwaway key the core trusts',
     for (const entry of catalog.plugins) {
       assert.deepEqual(Buffer.from(collection.bundles[entry.asset], 'base64'), readFileSync(join(outDir, entry.asset)));
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--carry lists an already released build next to the new one, and refuses packages signed with another key', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-plugins-carry-'));
+  try {
+    const keyPair = () => generateKeyPairSync('ed25519', { privateKeyEncoding: { format: 'pem', type: 'pkcs8' }, publicKeyEncoding: { format: 'der', type: 'spki' } });
+    const { privateKey, publicKey } = keyPair();
+    const keyPath = join(dir, 'signing-key.pem');
+    writeFileSync(keyPath, privateKey, { mode: 0o600 });
+    const keyId = sha256(publicKey).slice(0, 16);
+    const keys = { [keyId]: publicKey.toString('base64') };
+    const build = (out, extra = []) => spawnSync(process.execPath, [BUILD_SCRIPT, out, '--tag', 'plugins-carry', ...extra], {
+      cwd: REPO_ROOT, env: { ...process.env, AGY_PLUGINS_SIGNING_KEY: keyPath }, encoding: 'utf8'
+    });
+    assert.equal(build(join(dir, 'first')).status, 0);
+    const current = JSON.parse(readFileSync(join(REPO_ROOT, 'plugins', 'telemetry', 'module.json'), 'utf8'));
+    const builtTelemetry = JSON.parse(gunzipSync(readFileSync(join(dir, 'first', `agy-plugin-telemetry-v${current.version}.bundle.gz`))).toString('utf8'));
+    // Stand-in for the build an older core still needs: same plugin, older version and API, signed with the same key.
+    const older = (signKey, sigKeyId) => {
+      const bundle = structuredClone(builtTelemetry);
+      const mj = bundle.files.find(f => f.path === 'module.json');
+      const bytes = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(mj.data, 'base64').toString('utf8')), version: '2.0.1', coreApi: 2 }));
+      Object.assign(mj, { data: bytes.toString('base64'), sha256: sha256(bytes), size: bytes.length });
+      bundle.version = '2.0.1';
+      bundle.signature = { alg: 'ed25519', keyId: sigKeyId, value: sign(null, bundleSigningPayload(bundle), signKey).toString('base64') };
+      const file = join(dir, `old-${sigKeyId}.bundle.gz`);
+      writeFileSync(file, gzipSync(JSON.stringify(bundle)));
+      return file;
+    };
+    const out = join(dir, 'second');
+    const result = build(out, ['--carry', older(privateKey, keyId)]);
+    assert.equal(result.status, 0, result.stderr);
+    const catalog = parseSignedCatalog(readFileSync(join(out, 'catalog.json')), readFileSync(join(out, 'catalog.json.sig'), 'utf8'), keys);
+    const telemetry = catalog.plugins.filter(p => p.id === 'telemetry').map(p => [p.version, p.coreApi]);
+    assert.deepEqual(telemetry, [[current.version, current.coreApi], ['2.0.1', 2]]);
+    const carried = readFileSync(join(out, 'agy-plugin-telemetry-v2.0.1.bundle.gz'));
+    assert.equal(sha256(carried), catalog.plugins.find(p => p.version === '2.0.1').sha256);
+    assertSignedBundle(decodeModuleBundle(carried), keys);
+    const collection = JSON.parse(gunzipSync(readFileSync(join(out, 'agy-max-plugins-offline-plugins-carry.collection.gz'))).toString('utf8'));
+    assert.ok(collection.bundles['agy-plugin-telemetry-v2.0.1.bundle.gz']);
+
+    const stranger = keyPair();
+    const rejected = build(join(dir, 'third'), ['--carry', older(stranger.privateKey, 'stranger0000000')]);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /not signed with the current release key/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
