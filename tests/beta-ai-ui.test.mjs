@@ -10,6 +10,8 @@ import { coreUrl } from '../scripts/core-path.mjs';
 const panelsSource = readFileSync(coreUrl('lib/native-panels.js'), 'utf8');
 const prismPanelsSource = readFileSync(coreUrl('lib/prism-panels.js'), 'utf8');
 const nativeUiSource = readFileSync(coreUrl('lib/native-ui.js'), 'utf8');
+const busSource = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+const telemetryPanelsSource = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
 
 test('Settings & Page persist tab memory in localStorage, drop the retired AI Assist tab, render zero middle dots, and native-ui pins Overview & renders Md3WavyBar', async () => {
   const storage = new Map();
@@ -77,6 +79,7 @@ test('Settings & Page persist tab memory in localStorage, drop the retired AI As
 
   const SimpleWrap = ({ children, ...rest }) => h('div', rest, ...(Array.isArray(children) ? children : [children]));
   const panelCtx = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React: R,
     localStorage,
     document: { head: { append() {} }, createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, remove() {} }) },
@@ -89,8 +92,10 @@ test('Settings & Page persist tab memory in localStorage, drop the retired AI As
     k0: SimpleWrap, Sy: SimpleWrap,
     kT: SimpleWrap, lT: SimpleWrap, mT: SimpleWrap, nT: SimpleWrap
   });
+  vm.runInContext(busSource, panelCtx);
   vm.runInContext(prismPanelsSource, panelCtx);
   vm.runInContext(panelsSource, panelCtx);
+  vm.runInContext(telemetryPanelsSource, panelCtx);
 
   let curOpts = {
     enabled: true,
@@ -491,6 +496,7 @@ test('Settings enforces two-step confirmation on reset and supports cross-catego
   };
   const SimpleWrap = ({ children, ...rest }) => h('div', rest, ...(Array.isArray(children) ? children : [children]));
   const panelCtx = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React: R,
     localStorage,
     setTimeout,
@@ -505,8 +511,10 @@ test('Settings enforces two-step confirmation on reset and supports cross-catego
     k0: SimpleWrap, Sy: SimpleWrap,
     kT: SimpleWrap, lT: SimpleWrap, mT: SimpleWrap, nT: SimpleWrap
   });
+  vm.runInContext(busSource, panelCtx);
   vm.runInContext(prismPanelsSource, panelCtx);
   vm.runInContext(panelsSource, panelCtx);
+  vm.runInContext(telemetryPanelsSource, panelCtx);
 
   const defaults = { enabled: true, language: 'zh-CN', keepOverviewOpen: true, proxyEnabled: false, composerQuota: false };
   let curOpts = { ...defaults, composerQuota: true };

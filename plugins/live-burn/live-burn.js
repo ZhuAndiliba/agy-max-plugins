@@ -3933,7 +3933,8 @@
 
     function renderSettingsSection(api) {
       if (disposed || !api || !api.h) return null;
-      const { h, t = s => s, text = uiText, settingsSection, Select, UP, TP, hasTelemetry = true } = api;
+      const { h, t = s => s, text = uiText, settingsSection, Select, UP, TP, moduleActive } = api;
+      const hasTelemetry = typeof moduleActive === 'function' ? moduleActive('telemetry') : (api.hasTelemetry ?? true);
       const opts = api.options || getOptions();
       const toggle = api.toggle || ((key, label, description) => h(UP, {
         key,

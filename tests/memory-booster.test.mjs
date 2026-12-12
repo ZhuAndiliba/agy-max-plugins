@@ -463,6 +463,8 @@ test('native-panels Page mounts the dedicated 内存优化 tab when memory-guard
   const { readFileSync } = await import('node:fs');
   const prismPanelsSrc = readFileSync(join(CORE_DIR, 'lib', 'prism-panels.js'), 'utf8');
   const panelsSrc = readFileSync(join(CORE_DIR, 'lib', 'native-panels.js'), 'utf8');
+  const busSrc = readFileSync(join(CORE_DIR, 'packages', 'core', 'client-bus.js'), 'utf8');
+  const telemetryPanelsSrc = readFileSync(join(REPO_ROOT, 'plugins', 'telemetry', 'telemetry-panels.js'), 'utf8');
   const orbSrc = readFileSync(join(REPO_ROOT, 'plugins', 'memory-guard', 'memory-orb.js'), 'utf8');
 
   let hookIdx = 0;
@@ -491,6 +493,7 @@ test('native-panels Page mounts the dedicated 内存优化 tab when memory-guard
   let requestedTab = 'memory';
 
   const ctx = vm.createContext({
+    __agyInstalledModules: ['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 'memory-guard'],
     React: R,
     document: { head: { append() {} }, createElement: () => ({ dataset: {}, remove() {} }) },
     location: { pathname: '/powertools' },
@@ -518,9 +521,11 @@ test('native-panels Page mounts the dedicated 内存优化 tab when memory-guard
     Wz: p => h('div', { 'data-testid': 'modal' }, p.children)
   });
   ctx.globalThis = ctx;
+  vm.runInContext(busSrc, ctx);
   vm.runInContext(prismPanelsSrc, ctx);
   vm.runInContext(orbSrc, ctx);
   vm.runInContext(panelsSrc, ctx);
+  vm.runInContext(telemetryPanelsSrc, ctx);
 
   const guard = ctx.__agyCreateMemoryGuard({
     document: null,
@@ -600,6 +605,8 @@ test('native-panels Page switches to and from 内存优化 without changing Page
   const { readFileSync } = await import('node:fs');
   const prismPanelsSrc = readFileSync(join(CORE_DIR, 'lib', 'prism-panels.js'), 'utf8');
   const panelsSrc = readFileSync(join(CORE_DIR, 'lib', 'native-panels.js'), 'utf8');
+  const busSrc = readFileSync(join(CORE_DIR, 'packages', 'core', 'client-bus.js'), 'utf8');
+  const telemetryPanelsSrc = readFileSync(join(REPO_ROOT, 'plugins', 'telemetry', 'telemetry-panels.js'), 'utf8');
   const orbSrc = readFileSync(join(REPO_ROOT, 'plugins', 'memory-guard', 'memory-orb.js'), 'utf8');
 
   let currentFiber = null;
@@ -661,6 +668,7 @@ test('native-panels Page switches to and from 内存优化 without changing Page
   }
 
   const ctx = vm.createContext({
+    __agyInstalledModules: ['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 'memory-guard'],
     React: R,
     document: { head: { append() {} }, createElement: () => ({ dataset: {}, remove() {} }) },
     location: { pathname: '/powertools' },
@@ -684,9 +692,11 @@ test('native-panels Page switches to and from 内存优化 without changing Page
     Wz: p => h('div', null, p.children)
   });
   ctx.globalThis = ctx;
+  vm.runInContext(busSrc, ctx);
   vm.runInContext(prismPanelsSrc, ctx);
   vm.runInContext(orbSrc, ctx);
   vm.runInContext(panelsSrc, ctx);
+  vm.runInContext(telemetryPanelsSrc, ctx);
 
   const activeSet = new Set(['telemetry', 'chat-flow', 'workspace-nav', 'i18n', 'memory-guard']);
   const guard = ctx.__agyCreateMemoryGuard({

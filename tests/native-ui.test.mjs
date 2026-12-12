@@ -2525,6 +2525,8 @@ test('live-burn lifecycle in window-less VM gates by module, passes cnyRate/call
 
 test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disabled, and delegates slot & Settings drawer when active', () => {
   const panelsSrc = readFileSync(coreUrl('lib/native-panels.js'), 'utf8');
+  const busSrc = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+  const telemetryPanelsSrc = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
   const h = (type, props, ...rawChildren) => {
     const flat = rawChildren.flat(Infinity).filter(v => v !== false && v != null);
     const mergedProps = { ...(props || {}), ...(flat.length ? { children: flat.length === 1 ? flat[0] : flat } : {}) };
@@ -2550,6 +2552,7 @@ test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disab
   let capturedSettingsApi = null;
 
   const ctx = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React: R,
     document: { head: { append() {} }, createElement: () => ({ dataset: {}, remove() {} }) },
     location: { pathname: '/powertools' },
@@ -2574,7 +2577,9 @@ test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disab
     Wz: p => h('div', { 'data-testid': 'modal' }, p.children)
   });
   ctx.globalThis = ctx;
+  vm.runInContext(busSrc, ctx);
   vm.runInContext(panelsSrc, ctx);
+  vm.runInContext(telemetryPanelsSrc, ctx);
 
   const nowMs = Date.now();
   const dash = {
@@ -2686,10 +2691,10 @@ test('Overview keeps stock 3 Metric cards when live-burn is uninstalled or disab
   assert.equal(drawer.length, 1);
   assert.equal(drawer[0].props['data-module-id'], 'live-burn');
   assert.equal(findAll(settingsOnTree, n => n.props?.['data-testid'] === 'agy-live-burn-settings-mock').length, 1);
-  for (const key of ['R', 'h', 't', 'text', 'settingsSection', 'toggle', 'Select', 'UP', 'TP', 'hasTelemetry', 'options']) {
+  for (const key of ['R', 'h', 't', 'text', 'settingsSection', 'toggle', 'Select', 'UP', 'TP', 'moduleActive', 'options']) {
     assert.ok(key in capturedSettingsApi, `renderLiveBurnSettings missing api.${key}`);
   }
-  assert.equal(capturedSettingsApi.hasTelemetry, true);
+  assert.equal(capturedSettingsApi.moduleActive('telemetry'), true);
   assert.equal(capturedSettingsApi.options, currentOptions);
 
   panels.dispose();

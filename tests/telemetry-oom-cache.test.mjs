@@ -19,6 +19,8 @@ import { coreUrl } from '../scripts/core-path.mjs';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const nativeUiSource = readFileSync(coreUrl('lib/native-ui.js'), 'utf8');
 const nativePanelsSource = readFileSync(coreUrl('lib/native-panels.js'), 'utf8');
+const clientBusSource = readFileSync(coreUrl('packages/core/client-bus.js'), 'utf8');
+const telemetryPanelsSource = readFileSync(new URL('../plugins/telemetry/telemetry-panels.js', import.meta.url), 'utf8');
 const dashboardSource = readFileSync(coreUrl('lib/dashboard.mjs'), 'utf8')
   .replaceAll('export function', 'function')
   .replaceAll('export const ', 'const ');
@@ -548,6 +550,7 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
     }
   };
   const context = vm.createContext({
+    __agyInstalledModules: ['telemetry'],
     React: R,
     dq: 'icon',
     Uy: 'button',
@@ -556,7 +559,9 @@ test('native-panels preserves cached Progress/Overview/EventTable stats on _degr
     document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } }
   });
   vm.runInContext(`(() => { ${dashboardSource}; globalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels, annotateCacheAnomalies }; })();`, context);
+  vm.runInContext(clientBusSource, context);
   vm.runInContext(nativePanelsSource, context);
+  vm.runInContext(telemetryPanelsSource, context);
 
   let currentState = {
     conversationId: 'conv-p1',
@@ -689,8 +694,10 @@ test('usage heatmap shows an instant hover readout with tokens, requests and cos
       return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }];
     }
   };
-  const context = vm.createContext({ React: R, dq: 'icon', Uy: 'button', UP: 'item', VP: 'section', document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } } });
+  const context = vm.createContext({ __agyInstalledModules: ['telemetry'], React: R, dq: 'icon', Uy: 'button', UP: 'item', VP: 'section', document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} } } });
+  vm.runInContext(clientBusSource, context);
   vm.runInContext(nativePanelsSource, context);
+  vm.runInContext(telemetryPanelsSource, context);
   const panels = context.__agyPanels({ t: v => v, options: () => ({ language: 'en' }), capabilities: () => ({ models: [] }), subscribe: () => () => {}, revision: () => 0 });
   const find = (node, id) => {
     if (!node || typeof node !== 'object') return null;
