@@ -102,7 +102,7 @@ test('--carry lists an already released build next to the new one, and refuses p
     const telemetry = catalog.plugins.filter(p => p.id === 'telemetry').map(p => [p.version, p.coreApi]);
     assert.deepEqual(telemetry, [[current.version, current.coreApi], ['2.0.1', 2]]);
     const carried = readFileSync(join(out, 'agy-plugin-telemetry-v2.0.1.bundle.gz'));
-    assert.equal(sha256(carried), catalog.plugins.find(p => p.version === '2.0.1').sha256);
+    assert.equal(sha256(carried), catalog.plugins.find(p => p.id === 'telemetry' && p.version === '2.0.1').sha256);
     assertSignedBundle(decodeModuleBundle(carried), keys);
     const collection = JSON.parse(gunzipSync(readFileSync(join(out, 'agy-max-plugins-offline-plugins-carry.collection.gz'))).toString('utf8'));
     assert.ok(collection.bundles['agy-plugin-telemetry-v2.0.1.bundle.gz']);
