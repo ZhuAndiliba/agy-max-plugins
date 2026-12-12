@@ -1,0 +1,27 @@
+{
+  "id": "workspace-nav",
+  "version": "2.0.0",
+  "coreApi": 2,
+  "defaultInstalled": true,
+  "displayName": {
+    "zh-CN": "工作区与会话导航",
+    "en": "Workspace & Navigation"
+  },
+  "description": {
+    "zh-CN": "右侧辅助侧栏文件树、输入框 Git 状态胶囊、历史会话全文搜索、项目置顶、优先事项铃铛与「诊断」页签（会话找回、MCP 开关、升级守护）。",
+    "zh-TW": "右側輔助側欄檔案樹、輸入框 Git 狀態膠囊、歷史會話全文搜尋、專案置頂、優先事項鈴鐺與「診斷」頁籤（會話找回、MCP 開關、升級守護）。",
+    "en": "Side-panel File Tree, composer Git pill, full-text session search, project pinning, active-sessions bell, and a Diagnostics tab (conversation recovery, MCP switches, update guard)."
+  },
+  "serverEntry": "./service.mjs",
+  "settingsSchema": "./settings.mjs",
+  "clientScripts": [
+    "aux-file-tree.js",
+    "sidebar-drawers.js"
+  ],
+  "clientStage": "late",
+  "clientOrder": 40,
+  "dataFiles": [
+    "priority.json",
+    "recent-workspaces.json"
+  ]
+}

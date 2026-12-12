@@ -1,0 +1,26 @@
+{
+  "id": "optics",
+  "version": "2.0.0",
+  "coreApi": 2,
+  "defaultInstalled": false,
+  "displayName": {
+    "zh-CN": "主题",
+    "zh-TW": "主題",
+    "en": "Themes"
+  },
+  "description": {
+    "zh-CN": "4 款精选深浅双模高定主题与自定义高清壁纸引擎，支持智能图片取色并一键换装全局毛玻璃外观。",
+    "zh-TW": "4 款精選深淺雙模高定主題與自訂高清壁紙引擎，支援智慧圖片取色並一鍵換裝全域毛玻璃外觀。",
+    "en": "Curated light/dark adaptive themes and custom HD wallpaper engine with automatic palette extraction."
+  },
+  "serverEntry": "./service.mjs",
+  "settingsSchema": "./settings.mjs",
+  "clientScripts": [
+    "prism-optics.js"
+  ],
+  "dataFiles": [
+    "optics-wallpaper.json"
+  ],
+  "clientStage": "panels",
+  "clientOrder": 5
+}

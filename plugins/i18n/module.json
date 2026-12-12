@@ -1,0 +1,31 @@
+{
+  "id": "i18n",
+  "version": "2.0.0",
+  "coreApi": 2,
+  "defaultInstalled": true,
+  "displayName": {
+    "zh-CN": "多语言与市场汉化",
+    "en": "Localization & Marketplace i18n"
+  },
+  "description": {
+    "zh-CN": "客户端常用原生菜单简繁粤英日韩本地化、Swarm 面板汉化与插件市场英文描述自动翻译。",
+    "zh-TW": "客戶端常用原生選單簡繁粵英日韓本地化、Swarm 面板漢化與外掛市場英文描述自動翻譯。",
+    "en": "Multilingual UI localization, Swarm board translation, and automatic Marketplace catalog translation."
+  },
+  "serverEntry": "./service.mjs",
+  "settingsSchema": "./settings.mjs",
+  "clientHelpers": [],
+  "clientScripts": [
+    "ja-locale.js",
+    "ko-locale.js",
+    "native-i18n.js"
+  ],
+  "clientStage": "early",
+  "clientOrder": 20,
+  "coreClientHelpers": [
+    "zh-tw.mjs"
+  ],
+  "dataFiles": [
+    "marketplace-i18n-cache.json"
+  ]
+}

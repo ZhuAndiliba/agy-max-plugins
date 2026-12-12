@@ -1,0 +1,21 @@
+{
+  "id": "agy-fast",
+  "version": "2.0.0",
+  "coreApi": 2,
+  "defaultInstalled": false,
+  "category": "optional-pack",
+  "displayName": {
+    "zh-CN": "agy-fast 托管版",
+    "zh-TW": "agy-fast 託管版",
+    "en": "Managed agy-fast"
+  },
+  "description": {
+    "zh-CN": "由 Max 代为安装和更新 agy-fast 加速工具。你自己安装的 agy-fast 和个人规则不受影响，卸载只撤掉托管的副本。",
+    "zh-TW": "由 Max 代為安裝和更新 agy-fast 加速工具。你自己安裝的 agy-fast 和個人規則不受影響，解除安裝只撤掉託管的副本。",
+    "en": "Max installs and updates the agy-fast accelerator for you. Your own agy-fast install and local rules stay untouched; uninstalling removes only the managed copy."
+  },
+  "serverEntry": "./service.mjs",
+  "settingsSchema": "./settings.mjs",
+  "clientScripts": [],
+  "dataFiles": []
+}

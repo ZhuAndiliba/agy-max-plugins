@@ -1,0 +1,39 @@
+{
+  "id": "chat-flow",
+  "version": "2.0.0",
+  "coreApi": 2,
+  "defaultInstalled": true,
+  "displayName": {
+    "zh-CN": "对话交互增强",
+    "en": "Chat Flow Enhancements"
+  },
+  "description": {
+    "zh-CN": "灵活移动会话所属项目、/btw 侧边子对话树、原位消息编辑、行内图片胶囊、分支会话、复制 Markdown、/goal 目标栏、代码块折叠与行内 Diff。",
+    "zh-TW": "靈活移動會話所屬專案、/btw 側邊子對話樹、原位訊息編輯、行內圖片膠囊、分支會話、複製 Markdown、/goal 目標欄、程式碼塊摺疊與行內 Diff。",
+    "en": "Flexible project move, nested /btw side-chat tree, in-place message editing, inline image chips, branching, Markdown copy, /goal bar, code folding, and inline diff."
+  },
+  "serverEntry": "./service.mjs",
+  "settingsSchema": "./settings.mjs",
+  "clientScripts": [
+    "native-inline-images.js",
+    "prism-workbench.js",
+    "native-chat-tree.js",
+    "native-long-paste.js",
+    "native-hd-image-paste.js",
+    "native-queue-reorder.js",
+    "native-reply-chips.js"
+  ],
+  "clientStage": "panels",
+  "clientStages": {
+    "native-inline-images.js": "early"
+  },
+  "clientOrder": 10,
+  "dataFiles": [
+    "chat-flow-tree.json",
+    "goals.json",
+    "ai-providers.json",
+    "thinking-translate-cache.json",
+    "hd-paste",
+    "doc-compact"
+  ]
+}
