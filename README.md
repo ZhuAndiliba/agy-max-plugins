@@ -1,6 +1,6 @@
 # agy-max-plugins
 
-Antigravity Max 的插件仓库。这里放 10 个内置/可选插件，核心仓库另行负责宿主、安装器与插件市场。
+Antigravity Max 的插件仓库。这里放 11 个内置/可选插件，核心仓库另行负责宿主、安装器与插件市场。
 
 ## 目录
 
@@ -34,6 +34,10 @@ scripts/build.mjs      打包、签名、生成 catalog 与离线集合
 - `inlineModuleScripts`、`dataFiles`、`sharedDataFiles`
 
 `settingsSchema` 导出的 `*_KEYS` 必须与核心 `MODULE_CATALOG` 的 `settingsKeys` 一致（有测试校验）。
+
+新插件的设置项放在插件自己这里，不进核心：`settings.mjs` 导出 `PLUGIN_SETTINGS = { defaults, validate(key, value), coerce(key, value) }`，`module.json` 写同样的 `settingsKeys`（彻底清除时删除），核心目录里该插件的 `settingsKeys` 留空。插件加载时核心登记这些设置项，卸载时注销，已保存的值留在设置文件里供重装使用。`pet-bot` 是第一个这样做的插件。
+
+窗口端插件可在 `__agyModuleBus.registerController(id, { id: 'main', create(env) })` 登记控制器，返回 `{ syncOptions?, renderSettingsSection?, dispose? }`；核心在插件启用时创建，停用或卸载时销毁。需要操作其他会话的插件用 `__agyNativeAdapter.conversations`（`list`、`createProject`、`create`、`send`、`cancel`、`readTrajectory`）。
 
 ## 测试
 
