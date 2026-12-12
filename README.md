@@ -67,6 +67,8 @@ node scripts/build.mjs /tmp/out --tag plugins-2026.12.13
 - `catalog.json` / `catalog.json.sig`：插件目录及其签名。
 - `agy-max-plugins-offline-<tag>.collection.gz`：离线导入集合。
 
+插件需要更高的核心接口时，旧核心仍要能装到旧版：用 `--carry <已发布的 .bundle.gz>` 把旧版原样带进新目录（要求同一把密钥签名）。核心会按自己支持的接口挑最新的一版。
+
 发布时把上述文件上传到 `wangbingnan136/agy-max-plugins` 的 GitHub Release；核心从 `https://github.com/wangbingnan136/agy-max-plugins/releases/latest/download/catalog.json` 读取目录。
 
 ## 开发调试
