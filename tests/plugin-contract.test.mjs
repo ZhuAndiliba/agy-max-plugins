@@ -53,8 +53,8 @@ test('each plugin module.json matches the core catalog and its settings keys', a
     const meta = MODULE_BY_ID.get(id);
     assert.equal(manifest.id, id);
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-    // telemetry uses the module-bus slots, services and host hooks added in core API 3.
-    assert.equal(manifest.coreApi, id === 'telemetry' ? 3 : 2);
+    // telemetry and mobile-link use the module-bus slots, services and host hooks added in core API 3.
+    assert.equal(manifest.coreApi, id === 'telemetry' || id === 'mobile-link' ? 3 : 2);
     assert.equal(typeof manifest.displayName?.['zh-CN'], 'string');
     assert.equal(typeof manifest.description?.['en'], 'string');
     const settings = await import(pathToFileURL(join(dir, manifest.settingsSchema || './settings.mjs')).href);
